@@ -15,6 +15,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Extract project ZIP
+        run: unzip -o AH-Player-by-Ali-Habib.zip
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
