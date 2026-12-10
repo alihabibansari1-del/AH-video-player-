@@ -2,27 +2,27 @@
 name: Build AH Player APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [main, master]
-  pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build AH Player
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check project files
+      - name: Extract Android Project ZIP
         run: |
-          echo "Checking Android project..."
-          ls -la
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          unzip -o "AH-Player-by-Ali-Habib.zip" -d .
+          echo "Extracted project files:"
           ls -la android-app
           test -f android-app/settings.gradle.kts
           test -f android-app/app/build.gradle.kts
@@ -36,7 +36,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK 35
+      - name: Install Android SDK
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
           yes | sdkmanager --licenses
@@ -46,13 +46,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK
+      - name: Build APK
         run: |
-          gradle -p android-app assembleDebug \
-            --no-daemon \
-            --stacktrace
+          gradle -p android-app assembleDebug --no-daemon --stacktrace
 
-      - name: Upload Debug APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: AH-Player-Debug-APK
