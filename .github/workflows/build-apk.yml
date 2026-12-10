@@ -44,12 +44,15 @@ jobs:
               lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
               for idx in range(max(0, 155), min(len(lines), 165)):
                   line = lines[idx]
-                  if "=" in line and "?:" not in line:
+                  if "=" in line:
                       left, right = line.split("=", 1)
-                      right_stripped = right.rstrip("\r\n")
-                      ending = right[len(right_stripped):]
-                      if right_stripped.strip():
-                          lines[idx] = f"{left}= ({right_stripped.strip()}) ?: player.trackSelectionParameters{ending}"
+                      right_clean = right.rstrip("\r\n")
+                      ending = right[len(right_clean):]
+                      if "?: player.trackSelectionParameters" in right_clean:
+                          base_expr = right_clean.split("?: player.trackSelectionParameters", 1)[0].strip()
+                          lines[idx] = f"{left}= androidx.media3.common.TrackSelectionParameters.DEFAULT.let {{ defParams -> val p = player; if (p != null) ({base_expr}) ?: p.trackSelectionParameters else defParams }}{ending}"
+                      elif "?:" not in line and right_clean.strip():
+                          lines[idx] = f"{left}= androidx.media3.common.TrackSelectionParameters.DEFAULT.let {{ defParams -> val p = player; if (p != null) ({right_clean.strip()}) ?: p.trackSelectionParameters else defParams }}{ending}"
               path.write_text("".join(lines), encoding="utf-8")
           PY
           if [ -f gradlew ]; then chmod +x gradlew; fi
