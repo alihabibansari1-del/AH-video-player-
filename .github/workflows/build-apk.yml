@@ -27,9 +27,10 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Fix gradle.properties and grant gradlew permission
+      - name: Sanitize gradlew and gradle.properties
         working-directory: android-app
         run: |
+          sed -i 's/"-Xmx64m"/-Xmx3072m/g; s/-Xmx64m/-Xmx3072m/g' gradlew
           cat << 'EOF' > gradle.properties
           org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8
           org.gradle.daemon=false
@@ -39,7 +40,11 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android-app
-        run: ./gradlew assembleDebug --stacktrace
+        env:
+          GRADLE_OPTS: "-Xmx3072m -XX:MaxMetaspaceSize=1024m"
+          _JAVA_OPTIONS: "-Xmx3072m -XX:MaxMetaspaceSize=1024m"
+          JAVA_TOOL_OPTIONS: ""
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload AH Player Debug APK
         uses: actions/upload-artifact@v4
