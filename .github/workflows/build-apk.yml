@@ -27,16 +27,16 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare Gradle wrapper and memory flags
+      - name: Prepare Gradle and memory flags
         working-directory: android-app
         run: |
-          grep -rlE -- '-Xm[sx]64m' . | xargs -r sed -i 's/"-Xms64m"/-Xms256m/g; s/"-Xmx64m"/-Xmx3072m/g; s/-Xms64m/-Xms256m/g; s/-Xmx64m/-Xmx3072m/g'
+          grep -rlE -- '-Xm[sx]64m' . | xargs -r sed -i 's/"-Xms64m"/-Xms256m/g; s/"-Xmx64m"/-Xmx3072m/g; s/-Xms64m/-Xms256m/g; s/-Xmx64m/-Xmx3072m/g' || true
           cat << 'EOF' > gradle.properties
           org.gradle.jvmargs=-Xms256m -Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8
           org.gradle.daemon=false
           android.useAndroidX=true
           EOF
-          chmod +x gradlew
+          if [ -f gradlew ]; then chmod +x gradlew; fi
 
       - name: Build Debug APK
         working-directory: android-app
@@ -44,7 +44,12 @@ jobs:
           GRADLE_OPTS: "-Xms256m -Xmx3072m -XX:MaxMetaspaceSize=1024m"
           _JAVA_OPTIONS: "-Xms256m -Xmx3072m -XX:MaxMetaspaceSize=1024m"
           JAVA_TOOL_OPTIONS: ""
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          if [ -f gradlew ]; then
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Upload AH Player Debug APK
         uses: actions/upload-artifact@v4
