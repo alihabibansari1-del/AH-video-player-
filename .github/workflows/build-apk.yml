@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Extract project ZIP
-        run: unzip -o develop-ah-player-android-app.zip
+        run: unzip -o develop-ah-player-android-app.zip[span_9](start_span)[span_9](end_span)
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -28,7 +28,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Prepare Gradle and memory flags
-        working-directory: android-app
+        working-directory: android-app[span_10](start_span)[span_10](end_span)
         run: |
           grep -rlE -- '-Xm[sx]64m' . | xargs -r sed -i 's/"-Xms64m"/-Xms256m/g; s/"-Xmx64m"/-Xmx3072m/g; s/-Xms64m/-Xms256m/g; s/-Xmx64m/-Xmx3072m/g' || true
           cat << 'EOF' > gradle.properties
@@ -39,7 +39,7 @@ jobs:
           if [ -f gradlew ]; then chmod +x gradlew; fi
 
       - name: Build Debug APK
-        working-directory: android-app
+        working-directory: android-app[span_11](start_span)[span_11](end_span)
         env:
           GRADLE_OPTS: "-Xms256m -Xmx3072m -XX:MaxMetaspaceSize=1024m"
           _JAVA_OPTIONS: "-Xms256m -Xmx3072m -XX:MaxMetaspaceSize=1024m"
@@ -55,5 +55,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AH-Player-by-Ali-Habib-debug-apk
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          path: android-app/app/build/outputs/apk/debug/app-debug.apk[span_12](start_span)[span_12](end_span)
           if-no-files-found: error
