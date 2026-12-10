@@ -37,24 +37,36 @@ jobs:
           android.useAndroidX=true
           EOF
           python3 - << 'PY'
+          import re
           from pathlib import Path
 
           path = Path("app/src/main/java/com/alihabib/ahplayer/ui/PlayerActivity.kt")
           if path.exists():
-              text = path.read_text(encoding="utf-8")
-              lines = text.splitlines(keepends=True)
-              target_idx = 159
-              if 0 <= target_idx < len(lines):
-                  line = lines[target_idx]
+              lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+              fallback = "androidx.media3.common.TrackSelectionParameters.DEFAULT"
+              for idx in range(max(0, 156), min(len(lines), 164)):
+                  line = lines[idx]
                   stripped = line.rstrip("\r\n")
                   ending = line[len(stripped):]
-                  if "?:" not in stripped and stripped.strip():
-                      if "=" in stripped:
-                          left, right = stripped.split("=", 1)
-                          lines[target_idx] = f"{left}= ({right.strip()}) ?: androidx.media3.common.TrackSelectionParameters.DEFAULT{ending}"
-                      else:
-                          lines[target_idx] = f"({stripped.strip()}) ?: androidx.media3.common.TrackSelectionParameters.DEFAULT{ending}"
+                  updated = stripped
+                  if "=" in updated and "?:" not in updated:
+                      left, right = updated.split("=", 1)
+                      right_s = right.strip()
+                      if right_s and not right_s.endswith(")"):
+                          updated = f"{left}= ({right_s}) ?: {fallback}"
+                      elif right_s and "?:" not in right_s:
+                          updated = f"{left}= ({right_s}) ?: {fallback}"
+                  if ".trackSelectionParameters" in updated and "?:" not in updated:
+                      updated = re.sub(
+                          r'(\w+(?:\?\.\w+|\.\w+)*\.trackSelectionParameters)(?!\s*\?\:|\s*\.buildUpon)',
+                          rf'(\1 ?: {fallback})',
+                          updated
+                      )
+                  lines[idx] = updated + ending
               path.write_text("".join(lines), encoding="utf-8")
+              all_lines = path.read_text(encoding="utf-8").splitlines()
+              for i in range(max(0, 154), min(len(all_lines), 166)):
+                  print(f"{i+1}: {all_lines[i]}")
           PY
           if [ -f gradlew ]; then chmod +x gradlew; fi
 
