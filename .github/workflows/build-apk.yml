@@ -4,77 +4,97 @@ name: Build AH Player APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches:
+      - main
+      - master
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build AH Player
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Download repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # 2. Extract uploaded ZIP
       - name: Extract Android Project ZIP
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
+
           unzip -o "AH-Player-by-Ali-Habib.zip" -d .
+
+          echo "Checking Android project..."
+
           test -f android-app/settings.gradle.kts
+          test -f android-app/app/build.gradle.kts
           test -f android-app/gradle/libs.versions.toml
 
-      - name: Fix NextLib Dependency
+      # 3. Fix dependency versions
+      - name: Fix Media3 and NextLib Versions
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          toml = Path("android-app/gradle/libs.versions.toml")
-          s = toml.read_text()
-          old = 'group = "io.github.anilbeesetti", name = "nextlib-media3ext"'
-          new = 'group = "com.github.anilbeesetti.nextlib", name = "nextlib-media3ext"'
-          assert old in s, "Old NextLib dependency not found"
-          toml.write_text(s.replace(old, new))
+          p = Path("android-app/gradle/libs.versions.toml")
+          s = p.read_text()
 
-          settings = Path("android-app/settings.gradle.kts")
-          s = settings.read_text()
-          old_repo = """repositories {
-          google()
-          mavenCentral()
-          }"""
-          new_repo = """repositories {
-          google()
-          mavenCentral()
-          maven { url = uri("https://jitpack.io") }
-          }"""
-          assert old_repo in s, "Dependency repository block not found"
-          settings.write_text(s.replace(old_repo, new_repo, 1))
+          assert 'media3 = "1.5.1"' in s, "Media3 version not found"
+          assert 'nextlib = "0.8.4"' in s, "NextLib version not found"
+
+          s = s.replace(
+              'media3 = "1.5.1"',
+              'media3 = "1.7.1"'
+          )
+
+          s = s.replace(
+              'nextlib = "0.8.4"',
+              'nextlib = "1.7.1-0.9.0"'
+          )
+
+          p.write_text(s)
+
+          print("Media3 version updated.")
+          print("NextLib version updated.")
           PY
 
+      # 4. Java setup
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 5. Android SDK setup
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK
+      - name: Install Android SDK Packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platform-tools" \
+                     "platforms;android-35" \
+                     "build-tools;35.0.0"
 
+      # 6. Gradle setup
       - name: Setup Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
+      # 7. Build APK
+      - name: Build Debug APK
         run: |
-          gradle -p android-app assembleDebug --no-daemon --stacktrace
+          gradle -p android-app assembleDebug \
+            --no-daemon \
+            --stacktrace
 
-      - name: Upload APK
+      # 8. Upload APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: AH-Player-Debug-APK
