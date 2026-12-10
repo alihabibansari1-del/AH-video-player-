@@ -27,12 +27,12 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Sanitize gradlew and gradle.properties
+      - name: Fix Xms/Xmx flags in project files
         working-directory: android-app
         run: |
-          sed -i 's/"-Xmx64m"/-Xmx3072m/g; s/-Xmx64m/-Xmx3072m/g' gradlew
+          grep -rlE -- '-Xm[sx]64m' . | xargs -r sed -i 's/"-Xms64m"/-Xms256m/g; s/"-Xmx64m"/-Xmx3072m/g; s/-Xms64m/-Xms256m/g; s/-Xmx64m/-Xmx3072m/g'
           cat << 'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8
+          org.gradle.jvmargs=-Xms256m -Xmx3072m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8
           org.gradle.daemon=false
           android.useAndroidX=true
           EOF
@@ -41,8 +41,8 @@ jobs:
       - name: Build Debug APK
         working-directory: android-app
         env:
-          GRADLE_OPTS: "-Xmx3072m -XX:MaxMetaspaceSize=1024m"
-          _JAVA_OPTIONS: "-Xmx3072m -XX:MaxMetaspaceSize=1024m"
+          GRADLE_OPTS: "-Xms256m -Xmx3072m -XX:MaxMetaspaceSize=1024m"
+          _JAVA_OPTIONS: "-Xms256m -Xmx3072m -XX:MaxMetaspaceSize=1024m"
           JAVA_TOOL_OPTIONS: ""
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
