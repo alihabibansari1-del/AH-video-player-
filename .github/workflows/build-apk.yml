@@ -27,7 +27,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare Gradle and memory flags
+      - name: Fix PlayerActivity TrackSelectionParameters and Gradle flags
         working-directory: android-app
         run: |
           grep -rlE -- '-Xm[sx]64m' . | xargs -r sed -i 's/"-Xms64m"/-Xms256m/g; s/"-Xmx64m"/-Xmx3072m/g; s/-Xms64m/-Xms256m/g; s/-Xmx64m/-Xmx3072m/g' || true
@@ -36,6 +36,22 @@ jobs:
           org.gradle.daemon=false
           android.useAndroidX=true
           EOF
+          python3 - << 'PY'
+          from pathlib import Path
+
+          path = Path("app/src/main/java/com/alihabib/ahplayer/ui/PlayerActivity.kt")
+          if path.exists():
+              lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+              for idx in range(max(0, 155), min(len(lines), 165)):
+                  line = lines[idx]
+                  if "=" in line and "?:" not in line:
+                      left, right = line.split("=", 1)
+                      right_stripped = right.rstrip("\r\n")
+                      ending = right[len(right_stripped):]
+                      if right_stripped.strip():
+                          lines[idx] = f"{left}= ({right_stripped.strip()}) ?: player.trackSelectionParameters{ending}"
+              path.write_text("".join(lines), encoding="utf-8")
+          PY
           if [ -f gradlew ]; then chmod +x gradlew; fi
 
       - name: Build Debug APK
