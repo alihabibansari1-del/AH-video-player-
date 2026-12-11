@@ -22,7 +22,7 @@ jobs:
       - name: Extract ZIP if uploaded as archive
         run: |
           if [ ! -d "android-app" ]; then
-            ZIP_FILE=$(ls *.zip 2>/dev/null | head -n 1)
+            ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
             if [ -n "$ZIP_FILE" ]; then
               echo "Extracting $ZIP_FILE..."
               unzip -o "$ZIP_FILE"
@@ -41,41 +41,51 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Fix PlayerActivity.kt software fallback
-        working-directory: android-app
         run: |
           python3 - << 'PY'
           from pathlib import Path
 
-          p = Path("app/src/main/java/com/alihabib/ahplayer/ui/PlayerActivity.kt")
-          if p.exists():
+          matches = list(Path(".").rglob("PlayerActivity.kt"))
+          q = chr(63)
+          old = (
+              f"        player{q}.trackSelectionParameters = player{q}.trackSelectionParameters\n"
+              f"            {q}.buildUpon()\n"
+              f"            {q}.setForceHighestSupportedBitrate(false)\n"
+              f"            {q}.build()"
+          )
+          new = (
+              f"        val exo = player {q}: return\n"
+              f"        exo.trackSelectionParameters = exo.trackSelectionParameters\n"
+              f"            .buildUpon()\n"
+              f"            .setForceHighestSupportedBitrate(false)\n"
+              f"            .build()"
+          )
+          for p in matches:
               txt = p.read_text(encoding="utf-8")
-              q = chr(63)
-              old = (
-                  f"        player{q}.trackSelectionParameters = player{q}.trackSelectionParameters\n"
-                  f"            {q}.buildUpon()\n"
-                  f"            {q}.setForceHighestSupportedBitrate(false)\n"
-                  f"            {q}.build()"
-              )
-              new = (
-                  f"        val exo = player {q}: return\n"
-                  f"        exo.trackSelectionParameters = exo.trackSelectionParameters\n"
-                  f"            .buildUpon()\n"
-                  f"            .setForceHighestSupportedBitrate(false)\n"
-                  f"            .build()"
-              )
               if old in txt:
                   p.write_text(txt.replace(old, new), encoding="utf-8")
-                  print("PlayerActivity.kt patched cleanly!")
+                  print(f"Patched {p}")
           PY
 
       - name: Build Debug APK
-        working-directory: android-app
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          APP_DIR=$(find . -maxdepth 4 -path "*/android-app/app/build.gradle.kts" -exec dirname {} \; | xargs -r dirname | head -n 1)
+          if [ -z "$APP_DIR" ] && [ -d "android-app" ]; then
+            APP_DIR="android-app"
+          fi
+          echo "Using project directory: $APP_DIR"
+          cd "$APP_DIR"
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: AH-Player-by-Ali-Habib-debug-apk
-          path: android-app/app/build/outputs/apk/debug/*.apk
+          path: "**/app/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
           retention-days: 14
