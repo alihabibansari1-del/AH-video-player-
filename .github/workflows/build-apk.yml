@@ -42,6 +42,19 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Remove unavailable libass-android dependency
+        run: |
+          if [ -d "android" ]; then
+            APP_DIR="android"
+          else
+            APP_DIR=$(find . -maxdepth 4 -type d -name "android" | head -n 1)
+          fi
+          GRADLE_FILE="$APP_DIR/app/build.gradle.kts"
+          if [ -f "$GRADLE_FILE" ]; then
+            sed -i '/com\.googlecode\.libass:libass-android/d' "$GRADLE_FILE"
+            echo "Removed unavailable libass-android dependency from $GRADLE_FILE"
+          fi
+
       - name: Build Debug APK
         run: |
           if [ -d "android" ]; then
