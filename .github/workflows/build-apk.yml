@@ -73,9 +73,17 @@ jobs:
           cd "$APP_DIR"
           if [ -f gradlew ]; then
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleDebug --no-daemon > build.log 2>&1 || {
+              echo "=== BUILD ERRORS ==="
+              grep -E "^e: |FAILED|Caused by:|Execution failed|Unresolved reference|Type mismatch" build.log | tail -n 40 || tail -n 60 build.log
+              exit 1
+            }
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:assembleDebug --no-daemon > build.log 2>&1 || {
+              echo "=== BUILD ERRORS ==="
+              grep -E "^e: |FAILED|Caused by:|Execution failed|Unresolved reference|Type mismatch" build.log | tail -n 40 || tail -n 60 build.log
+              exit 1
+            }
           fi
 
       - name: Upload Debug APK artifact
