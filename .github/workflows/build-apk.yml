@@ -125,6 +125,16 @@ jobs:
                   )
                   ps.write_text(txt, encoding="utf-8")
 
+          mp = root / "app/src/main/java/com/alihabib/ahplayer/ui/screens/MusicPlayerScreen.kt"
+          if mp.exists():
+              txt = mp.read_text(encoding="utf-8")
+              if "@file:OptIn(ExperimentalMaterial3Api::class)" not in txt:
+                  txt = txt.replace(
+                      "package com.alihabib.ahplayer.ui.screens",
+                      "@file:OptIn(ExperimentalMaterial3Api::class)\npackage com.alihabib.ahplayer.ui.screens"
+                  )
+                  mp.write_text(txt, encoding="utf-8")
+
           ms = root / "app/src/main/java/com/alihabib/ahplayer/data/scanner/MediaScanner.kt"
           if ms.exists():
               txt = ms.read_text(encoding="utf-8")
@@ -177,13 +187,13 @@ jobs:
             chmod +x gradlew
             ./gradlew :app:assembleDebug --no-daemon > build.log 2>&1 || {
               echo "=== ACTUAL BUILD ERRORS ==="
-              grep -E "e: file://|Unresolved reference|Type mismatch|None of the following candidates|Cannot access" build.log | tail -n 50 || tail -n 60 build.log
+              grep -E "e: file://|Unresolved reference|Type mismatch|None of the following candidates|Cannot access" build.log | grep -v "This material API is experimental" | tail -n 50 || tail -n 60 build.log
               exit 1
             }
           else
             gradle :app:assembleDebug --no-daemon > build.log 2>&1 || {
               echo "=== ACTUAL BUILD ERRORS ==="
-              grep -E "e: file://|Unresolved reference|Type mismatch|None of the following candidates|Cannot access" build.log | tail -n 50 || tail -n 60 build.log
+              grep -E "e: file://|Unresolved reference|Type mismatch|None of the following candidates|Cannot access" build.log | grep -v "This material API is experimental" | tail -n 50 || tail -n 60 build.log
               exit 1
             }
           fi
