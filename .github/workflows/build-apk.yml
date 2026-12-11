@@ -2,9 +2,9 @@ name: Build AH Player Debug APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -53,7 +53,6 @@ jobs:
               if found:
                   root = found[0].parent.parent
 
-          # 1. Fix app/build.gradle.kts
           gradle_file = root / "app/build.gradle.kts"
           if gradle_file.exists():
               g = gradle_file.read_text(encoding="utf-8")
@@ -75,7 +74,6 @@ jobs:
                       )
               gradle_file.write_text(g, encoding="utf-8")
 
-          # 2. Fix PlayerManager.kt TrackSelectionOverride
           pm = root / "app/src/main/java/com/alihabib/ahplayer/player/PlayerManager.kt"
           if pm.exists():
               txt = pm.read_text(encoding="utf-8")
@@ -85,14 +83,12 @@ jobs:
               )
               pm.write_text(txt, encoding="utf-8")
 
-          # 3. Fix SubtitleRenderer.kt Int -> Long mismatch
           sr = root / "app/src/main/java/com/alihabib/ahplayer/player/subtitles/SubtitleRenderer.kt"
           if sr.exists():
               txt = sr.read_text(encoding="utf-8")
               txt = txt.replace("settings.subDelayMs)", "settings.subDelayMs.toLong())")
               sr.write_text(txt, encoding="utf-8")
 
-          # 4. Fix FavouritesScreen.kt icon imports
           fav = root / "app/src/main/java/com/alihabib/ahplayer/ui/screens/FavouritesScreen.kt"
           if fav.exists():
               txt = fav.read_text(encoding="utf-8")
@@ -103,7 +99,6 @@ jobs:
                   )
                   fav.write_text(txt, encoding="utf-8")
 
-          # 5. Fix FileManagerScreen.kt Alignment import
           fm = root / "app/src/main/java/com/alihabib/ahplayer/ui/screens/FileManagerScreen.kt"
           if fm.exists():
               txt = fm.read_text(encoding="utf-8")
@@ -114,7 +109,6 @@ jobs:
                   )
                   fm.write_text(txt, encoding="utf-8")
 
-          # 6. Fix PlayerScreen.kt background & Alignment imports
           ps = root / "app/src/main/java/com/alihabib/ahplayer/ui/screens/PlayerScreen.kt"
           if ps.exists():
               txt = ps.read_text(encoding="utf-8")
@@ -130,7 +124,6 @@ jobs:
                   )
                   ps.write_text(txt, encoding="utf-8")
 
-          # 7. Fix MediaScanner.kt getContentUri & METADATA_KEY_ENCODER
           ms = root / "app/src/main/java/com/alihabib/ahplayer/data/scanner/MediaScanner.kt"
           if ms.exists():
               txt = ms.read_text(encoding="utf-8")
@@ -150,7 +143,6 @@ jobs:
               txt = txt.replace("METADATA_KEY_ENCODER", "METADATA_KEY_MIMETYPE")
               ms.write_text(txt, encoding="utf-8")
 
-          # 8. Fix AudioEffectsManager.kt centerFreq & coerceIn types
           aem = root / "app/src/main/java/com/alihabib/ahplayer/player/AudioEffectsManager.kt"
           if aem.exists():
               txt = aem.read_text(encoding="utf-8")
@@ -164,7 +156,6 @@ jobs:
               )
               aem.write_text(txt, encoding="utf-8")
 
-          # 9. Fix PlaybackService.kt lerp
           pbs = root / "app/src/main/java/com/alihabib/ahplayer/player/PlaybackService.kt"
           if pbs.exists():
               txt = pbs.read_text(encoding="utf-8")
