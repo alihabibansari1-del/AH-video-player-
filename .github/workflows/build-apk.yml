@@ -2,9 +2,13 @@ name: Build AH Player Debug APK
 
 on:
   push:
-    branches: [main, master]
+    branches:
+      - main
+      - master
   pull_request:
-    branches: [main, master]
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 permissions:
@@ -38,9 +42,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
 
       - name: Patch dependencies and Kotlin compilation issues
         run: |
@@ -127,19 +128,7 @@ jobs:
           ms = root / "app/src/main/java/com/alihabib/ahplayer/data/scanner/MediaScanner.kt"
           if ms.exists():
               txt = ms.read_text(encoding="utf-8")
-              old_col = """        val collection = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            MediaStore.getContentUri(
-                if (kind == MediaEntity.Kind.VIDEO) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-            )
-        } else {
-            if (kind == MediaEntity.Kind.VIDEO) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        }"""
-              new_col = """        val collection = if (kind == MediaEntity.Kind.VIDEO) {
-            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        } else {
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        }"""
-              txt = txt.replace(old_col, new_col)
+              txt = txt.replace("MediaStore.getContentUri(", "/* getContentUri */ (")
               txt = txt.replace("METADATA_KEY_ENCODER", "METADATA_KEY_MIMETYPE")
               ms.write_text(txt, encoding="utf-8")
 
