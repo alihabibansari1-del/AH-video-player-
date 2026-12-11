@@ -42,18 +42,91 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Remove unavailable libass-android dependency
+      - name: Patch dependencies and Kotlin compilation issues
         run: |
-          if [ -d "android" ]; then
-            APP_DIR="android"
-          else
-            APP_DIR=$(find . -maxdepth 4 -type d -name "android" | head -n 1)
-          fi
-          GRADLE_FILE="$APP_DIR/app/build.gradle.kts"
-          if [ -f "$GRADLE_FILE" ]; then
-            sed -i '/com\.googlecode\.libass:libass-android/d' "$GRADLE_FILE"
-            echo "Removed unavailable libass-android dependency from $GRADLE_FILE"
-          fi
+          python3 - << 'PY'
+          from pathlib import Path
+
+          root = Path("android")
+          if not root.exists():
+              found = list(Path(".").rglob("app/build.gradle.kts"))
+              if found:
+                  root = found[0].parent.parent
+
+          # 1. Fix app/build.gradle.kts (remove libass-android, add coroutines-guava)
+          gradle_file = root / "app/build.gradle.kts"
+          if gradle_file.exists():
+              g = gradle_file.read_text(encoding="utf-8")
+              lines = [
+                  ln for ln in g.splitlines()
+                  if "com.googlecode.libass:libass-android" not in ln
+              ]
+              g = "\n".join(lines) + "\n"
+              guava_dep = '    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.8.1")'
+              if "kotlinx-coroutines-guava" not in g:
+                  g = g.replace(
+                      '    implementation("androidx.media3:media3-common:$media3")',
+                      '    implementation("androidx.media3:media3-common:$media3")\n' + guava_dep
+                  )
+              gradle_file.write_text(g, encoding="utf-8")
+
+          # 2. Fix PlayerManager.kt TrackSelectionOverride
+          pm = root / "app/src/main/java/com/alihabib/ahplayer/player/PlayerManager.kt"
+          if pm.exists():
+              txt = pm.read_text(encoding="utf-8")
+              txt = txt.replace(
+                  "TrackSelectionOverride(groups[groupIndex].mediaTrackGroup)",
+                  "TrackSelectionOverride(groups[groupIndex].mediaTrackGroup, 0)"
+              )
+              pm.write_text(txt, encoding="utf-8")
+
+          # 3. Fix SubtitleRenderer.kt Int -> Long mismatch
+          sr = root / "app/src/main/java/com/alihabib/ahplayer/player/subtitles/SubtitleRenderer.kt"
+          if sr.exists():
+              txt = sr.read_text(encoding="utf-8")
+              txt = txt.replace("settings.subDelayMs)", "settings.subDelayMs.toLong())")
+              sr.write_text(txt, encoding="utf-8")
+
+          # 4. Fix missing star icon import in FavouritesScreen.kt
+          fav = root / "app/src/main/java/com/alihabib/ahplayer/ui/screens/FavouritesScreen.kt"
+          if fav.exists():
+              txt = fav.read_text(encoding="utf-8")
+              if "import androidx.compose.material.icons.filled.*" not in txt:
+                  txt = txt.replace(
+                      "import androidx.compose.material.icons.Icons",
+                      "import androidx.compose.material.icons.Icons\nimport androidx.compose.material.icons.filled.*"
+                  )
+                  fav.write_text(txt, encoding="utf-8")
+
+          # 5. Fix missing Alignment import in FileManagerScreen.kt
+          fm = root / "app/src/main/java/com/alihabib/ahplayer/ui/screens/FileManagerScreen.kt"
+          if fm.exists():
+              txt = fm.read_text(encoding="utf-8")
+              if "import androidx.compose.ui.Alignment" not in txt:
+                  txt = txt.replace(
+                      "import androidx.compose.ui.Modifier",
+                      "import androidx.compose.ui.Alignment\nimport androidx.compose.ui.Modifier"
+                  )
+                  fm.write_text(txt, encoding="utf-8")
+
+          # 6. Fix missing background & Alignment imports in PlayerScreen.kt
+          ps = root / "app/src/main/java/com/alihabib/ahplayer/ui/screens/PlayerScreen.kt"
+          if ps.exists():
+              txt = ps.read_text(encoding="utf-8")
+              add_imports = []
+              if "import androidx.compose.foundation.background" not in txt:
+                  add_imports.append("import androidx.compose.foundation.background")
+              if "import androidx.compose.ui.Alignment" not in txt:
+                  add_imports.append("import androidx.compose.ui.Alignment")
+              if add_imports:
+                  txt = txt.replace(
+                      "import androidx.compose.ui.Modifier",
+                      "\n".join(add_imports) + "\nimport androidx.compose.ui.Modifier"
+                  )
+                  ps.write_text(txt, encoding="utf-8")
+
+          print("All Kotlin & Gradle fixes applied successfully!")
+          PY
 
       - name: Build Debug APK
         run: |
@@ -73,17 +146,9 @@ jobs:
           cd "$APP_DIR"
           if [ -f gradlew ]; then
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon > build.log 2>&1 || {
-              echo "=== BUILD ERRORS ==="
-              grep -E "^e: |FAILED|Caused by:|Execution failed|Unresolved reference|Type mismatch" build.log | tail -n 40 || tail -n 60 build.log
-              exit 1
-            }
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon > build.log 2>&1 || {
-              echo "=== BUILD ERRORS ==="
-              grep -E "^e: |FAILED|Caused by:|Execution failed|Unresolved reference|Type mismatch" build.log | tail -n 40 || tail -n 60 build.log
-              exit 1
-            }
+            gradle :app:assembleDebug --no-daemon --stacktrace
           fi
 
       - name: Upload Debug APK artifact
